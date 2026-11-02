@@ -18,6 +18,4 @@ Footprint times use UTC database connections, equivalent to Africa/Accra. Audit 
 
 ## Validation
 
-The isolated footprint suite passed 93 integration checks covering receipts, payslips, accounting records, distinct creator/editor accounts, spoofed submitted emails, payment behavior, before/after values, deleted-record history, unchanged and missing records, creator display, filtering, workbook-import attribution and forced audit-failure rollback (including import data). The accounting suite passed 66 checks and authentication passed 69 HTTP checks. Responsive footprint views were checked at 320, 390, 820 and 1440 CSS pixels.
-
-Run `tools/test-footprints.py PHP_EXECUTABLE` only against its disposable localhost Apache/MariaDB fixture, as described in the script. The fixture also needs the synthetic import package used by its import checks. It never targets production data.
+The isolated footprint integration suite checks receipts, payslips, accounting records, distinct creator/editor accounts, spoofed submitted emails, payment behavior, before/after values, deleted-record history, unchanged and missing records, creator display, filtering and forced audit-failure rollback. Run `tools/test-footprints.py PHP_EXECUTABLE` only against its disposable localhost Apache/MariaDB fixture, as described in the script. It never targets production data.

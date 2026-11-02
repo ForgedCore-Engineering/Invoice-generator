@@ -115,34 +115,9 @@ async function generatePDF(d) {
   doc.setFont('times', 'bold'); doc.setFontSize(9); doc.setTextColor(tr2, tg2, tb2);
   doc.text('STATUS: ' + status, mg + 4, y + 6);
   doc.setTextColor(0, 0, 0);
-  // Place the signature alongside the status badge, in the right column.
-  y += 3;
-
-  // ── Signature ──
-  doc.setFontSize(9.5); doc.setFont('times', 'bold'); doc.setTextColor(60, 60, 60);
-  doc.text('Authorized Signature:', pw - mg - 68, y); y += 4;
-  try {
-    const sig = await loadImg('receipts/static/signature.png');
-    doc.addImage(sig, 'PNG', pw - mg - 68, y, 55, 18); y += 22;
-  } catch (e) { y += 14; }
-  doc.setFont('times', 'normal'); doc.setFontSize(10); doc.setTextColor(20, 20, 20);
-  doc.text('Eyram Dela Kuwornu', pw - mg - 68, y);
-  doc.setFontSize(8.5); doc.setTextColor(100, 100, 100);
-  doc.text('Director — Forgedcore Engineering Ltd', pw - mg - 68, y + 5);
-
   // ── Footer Note ──
   doc.setFont('times', 'italic'); doc.setFontSize(8); doc.setTextColor(140, 140, 140);
-  doc.text('This document is computer generated and valid without stamp.', pw / 2, safeBottom - 2, { align: 'center' });
+  doc.text('This document is computer generated and valid without signature or stamp.', pw / 2, safeBottom - 2, { align: 'center' });
 
   doc.save('payslip_' + d.payslip_no.replace(/\//g, '_') + '.pdf');
-}
-
-function loadImg(url) {
-  return new Promise((resolve, reject) => {
-    const img = new Image();
-    img.crossOrigin = 'anonymous';
-    img.onload = () => resolve(img);
-    img.onerror = () => reject(new Error('Image not found'));
-    img.src = url;
-  });
 }

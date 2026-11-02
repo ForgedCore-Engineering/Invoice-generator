@@ -76,8 +76,7 @@ foreach ($dirs as $dir => $name) {
 
 // Check static files
 $staticFiles = [
-    STATIC_DIR . '/logo.png' => 'Logo image',
-    STATIC_DIR . '/signature.png' => 'Signature image'
+    STATIC_DIR . '/logo.png' => 'Logo image'
 ];
 
 foreach ($staticFiles as $file => $name) {
