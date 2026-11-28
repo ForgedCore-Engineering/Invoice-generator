@@ -63,6 +63,7 @@ require __DIR__.'/includes/header.php';
 }
 @media print{.sb,.hdr,.bottom-nav,.acct-tabs,.acct-actions,form,.btn{display:none!important}.main{margin:0}.acct-table{max-height:none;overflow:visible}.card{break-inside:avoid}.acct-table th{position:static}}
 </style>
+<link rel="stylesheet" href="assets/accounting-dashboard.css?v=1">
 <nav class="acct-tabs" aria-label="Accounting sections">
 <?php foreach(array_merge(['overview'=>['title'=>'Overview']],$entities,['source'=>['title'=>'Workbook review'],'audit'=>['title'=>'Change history']]) as $k=>$d):?>
 <a class="<?=$view===$k?'active':''?>" href="accounting.php?view=<?=$k?>"><?=acct_h($d['title'])?></a>
@@ -73,7 +74,8 @@ require __DIR__.'/includes/header.php';
 <?php if($view==='overview'):
 $legacy=($_GET['basis']??'legacy')!=='all';$t=acct_totals($pdo,$legacy);
 ?>
-<div class="acct-actions" style="margin-bottom:14px"><h2 style="font-size:20px;margin-right:auto">Financial overview</h2><a class="btn <?=$legacy?'btn-s':'btn-p'?>" href="accounting.php?basis=all">All entries</a><a class="btn <?=$legacy?'btn-p':'btn-s'?>" href="accounting.php?basis=legacy">Original workbook totals</a><button class="btn btn-s" onclick="window.print()">Print</button></div>
+<div class="acct-actions" style="margin-bottom:14px"><button type="button" class="btn btn-s acct-overview-toggle" id="acct-overview-toggle" aria-expanded="true" aria-controls="acct-overview-panel"><span aria-hidden="true" class="acct-chevron">⌄</span><span>Financial overview</span><span class="acct-toggle-label">Hide summary</span></button><a class="btn <?=$legacy?'btn-s':'btn-p'?>" href="accounting.php?basis=all">All entries</a><a class="btn <?=$legacy?'btn-p':'btn-s'?>" href="accounting.php?basis=legacy">Original workbook totals</a><button class="btn btn-s" onclick="window.print()">Print</button></div>
+<section id="acct-overview-panel" aria-label="Financial summary">
 <p class="acct-note"><?=$legacy?'Uses the inclusion flags matching Excel’s manually selected total cells. New entries are included by default.':'Includes every recorded payment and expense. Gross construction receipts and profit deposits may overlap; review their meaning before using this as a cash balance. Expected amounts also include unresolved lighting entries.'?> Receipt and payslip records are available in the sidebar. They are not automatically added to these totals to avoid counting existing Excel entries twice.</p>
 <div class="sg">
 <?php foreach(['received'=>['Received','am'],'expenses'=>['Expenses','bl'],'cash'=>['Cash remaining','gn'],'available'=>['After savings & reserves','am']] as $key=>$label):?>
@@ -85,6 +87,7 @@ $legacy=($_GET['basis']??'legacy')!=='all';$t=acct_totals($pdo,$legacy);
 <div class="card"><div class="card-hdr"><h3 class="card-title">Project activity</h3></div><div class="card-body">
 <?php foreach($pdo->query('SELECT status,COUNT(*) n FROM acct_projects GROUP BY status ORDER BY n DESC')->fetchAll() as $r):?><p style="margin:7px 0"><span class="acct-pill"><?=acct_h($r['status'])?></span> <strong style="float:right"><?=$r['n']?></strong></p><?php endforeach?>
 <a class="btn btn-s" href="accounting.php?view=projects" style="margin-top:12px">Manage projects & domains</a></div></div></div>
+</section>
 <div class="card" style="margin-bottom:20px"><div class="card-hdr"><h3 class="card-title">Monthly cash activity</h3><span class="card-sub"><?=$legacy?'Original workbook inclusion flags':'All entries'?></span></div><div class="acct-table"><table><thead><tr><th>Month</th><th>Received (GH₵)</th><th>Expenses (GH₵)</th><th>Net (GH₵)</th><th>Activity</th></tr></thead><tbody>
 <?php
 $months=[];$undated=['received'=>0,'expenses'=>0];
@@ -95,6 +98,18 @@ foreach(['received'=>['payments','payment_date'],'expenses'=>['expenses','expens
 foreach($months as $m=>$r):?>
 <tr><td><?=acct_h($m)?></td><td class="acct-num"><?=acct_money($r['received'])?></td><td class="acct-num"><?=acct_money($r['expenses'])?></td><td class="acct-num"><?=acct_money($r['received']-$r['expenses'])?></td><td><div class="acct-bar" title="Received and expenses"><span style="background:var(--acc);width:<?=$r['received']/$max*100?>%"></span><span style="background:var(--blue);width:<?=$r['expenses']/$max*100?>%"></span></div></td></tr>
 <?php endforeach?><tr><td>Undated</td><td class="acct-num"><?=acct_money($undated['received'])?></td><td class="acct-num"><?=acct_money($undated['expenses'])?></td><td class="acct-num"><?=acct_money($undated['received']-$undated['expenses'])?></td><td>Original date text retained</td></tr></tbody></table></div></div>
+<section class="acct-analysis" aria-labelledby="acct-analysis-title">
+<div class="acct-actions"><div style="margin-right:auto"><h2 id="acct-analysis-title">Cash flow trends</h2><p class="acct-note">Dated entries only · <?=$legacy?'Original workbook inclusion flags':'All entries'?>. Missing months show zero activity.</p></div><label class="acct-field">Period<select id="acct-chart-range"><option value="6">Last 6 recorded months</option><option value="12" selected>Last 12 recorded months</option><option value="all">All recorded months</option></select></label></div>
+<p class="acct-note">Periods end in the latest month with dated entries; they may include an incomplete month. Undated received: GH₵ <?=acct_money($undated['received'])?> · Undated expenses: GH₵ <?=acct_money($undated['expenses'])?>. These remain in the financial summary but are excluded from charts.</p>
+<div id="acct-trend-cards" class="acct-trend-cards" aria-live="polite"></div>
+<div class="acct-chart-grid">
+<div class="card"><div class="card-hdr"><h3 class="card-title">Income vs expenses</h3></div><div class="card-body"><p class="acct-legend"><span>● Received</span><span>■ Expenses</span></p><div id="acct-income-chart" class="acct-chart"></div></div></div>
+<div class="card"><div class="card-hdr"><h3 class="card-title">Monthly net movement</h3></div><div class="card-body"><p class="acct-note">Received minus expenses. Above zero adds cash; below zero uses cash.</p><div id="acct-net-chart" class="acct-chart"></div></div></div>
+<div class="card acct-chart-wide"><div class="card-hdr"><h3 class="card-title">Cumulative net movement</h3></div><div class="card-body"><p class="acct-note">Starts at zero for the selected period. This is net movement, not the account balance; opening cash, undated entries and reserves are excluded.</p><div id="acct-cumulative-chart" class="acct-chart"></div></div></div>
+</div>
+<p id="acct-chart-caption" class="acct-note" aria-live="polite"></p>
+<script type="application/json" id="acct-month-data"><?=json_encode($months,JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT)?></script>
+</section>
 <?php $expiring=$pdo->query("SELECT name,expiry_date FROM acct_projects WHERE kind='Domain' AND expiry_date IS NOT NULL ORDER BY expiry_date")->fetchAll(); ?>
 <div class="card"><div class="card-hdr"><h3 class="card-title">Domain renewals</h3></div><div class="card-body"><?php if(!$expiring):?><p>No domains registered.</p><?php endif?><?php foreach($expiring as $r):$days=(int)(new DateTimeImmutable('today',new DateTimeZone('Africa/Accra')))->diff(new DateTimeImmutable($r['expiry_date'],new DateTimeZone('Africa/Accra')))->format('%r%a');?><p class="acct-renewal-row" style="margin:8px 0"><?=acct_h($r['name'])?> <span style="float:right" class="<?=$days<=30?'acct-warning':''?>"><?=acct_h($r['expiry_date'])?> (<?=$days<0?abs($days).' days overdue':$days.' days'?>)</span></p><?php endforeach?></div></div>
 <?php elseif(isset($entities[$view])):
@@ -124,7 +139,7 @@ elseif($type==='rate' && $_SERVER['REQUEST_METHOD']!=='POST')$value=(float)$valu
 <div class="acct-wide acct-actions"><button class="btn btn-p" name="action" value="save">Save record</button><a class="btn btn-s" href="accounting.php?view=<?=$view?>">Cancel</a></div></form>
 <?php if(!empty($record['id'])):?><form method="post" style="margin-top:18px" onsubmit="return confirm('Delete this record? Its previous values will remain in change history.');"><input type="hidden" name="csrf" value="<?=acct_h($_SESSION['acct_csrf'])?>"><input type="hidden" name="id" value="<?=(int)$record['id']?>"><input type="hidden" name="version" value="<?=(int)($record['version']??0)?>"><button class="btn btn-d" name="action" value="delete">Delete record</button></form><?php endif?>
 </div></div><?php endif?>
-<input class="acct-search" id="acct-search" aria-label="Search records" placeholder="Search this register…" style="margin-bottom:14px;max-width:420px">
+
 <div class="card"><div class="acct-table acct-register-wrap"><table id="acct-register"><thead><tr><th>Action</th>
 <?php foreach($displayFields as $key=>$field):?><th><?=acct_h($field[0])?></th><?php endforeach?>
 <?php if($view==='engagements'):?><th>Received (GH₵)</th><th>Balance (GH₵)</th><?php endif?>
@@ -141,13 +156,13 @@ foreach($rows as $row):?><tr><td><a class="btn btn-s btn-sm" href="accounting.ph
 <?php if($view==='engagements'):$paid=$received[$row['id']]??0;?><td data-label="Received (GH₵)" class="acct-num"><?=acct_money($paid)?></td><td data-label="Balance (GH₵)" class="acct-num"><?=$row['expected']===null?'Unknown':acct_money(acct_cents($row['expected'])-$paid)?></td><?php endif?>
 <?php if($view==='allocations'):foreach(acct_allocation($row) as $k=>$val):?><td data-label="<?=acct_h(ucfirst($k))?> (GH₵)" class="acct-num <?=$k==='variance' && $val!==0?'acct-warning':''?>"><?=acct_money($val)?></td><?php endforeach;endif?>
 <td data-label="Source"><?=acct_h($row['source_ref']??'Entered in app')?></td></tr><?php endforeach?>
-</tbody></table><?php if(!$rows):?><p class="acct-empty">No records yet. Add a record to get started.</p><?php endif?></div></div><p id="acct-search-count" class="acct-note" aria-live="polite"></p>
+</tbody></table><?php if(!$rows):?><p class="acct-empty">No records yet. Add a record to get started.</p><?php endif?></div></div>
 <?php if($view==='allocations'):
 $groups=[];foreach($rows as $r){$d=$r['department'];if(!isset($groups[$d]))$groups[$d]=['amount'=>0,'sourcer'=>0,'dividend'=>0,'department'=>0,'holdings'=>0,'variance'=>0];$groups[$d]['amount']+=acct_cents($r['amount']);foreach(acct_allocation($r) as $k=>$val)$groups[$d][$k]+=$val;}
 ?>
 <div class="card" style="margin-top:20px"><div class="card-hdr"><h3 class="card-title">Department allocation totals</h3><span class="card-sub">All projects in this register</span></div><div class="acct-table"><table><thead><tr><th>Department</th><th>Project amounts</th><th>Sourcer</th><th>Dividends</th><th>Working department</th><th>Holdings</th><th>Variance</th></tr></thead><tbody><?php foreach($groups as $dept=>$g):?><tr><td><?=acct_h($dept)?></td><?php foreach($g as $key=>$val):?><td class="acct-num <?=$key==='variance' && $val!==0?'acct-warning':''?>"><?=acct_money($val)?></td><?php endforeach?></tr><?php endforeach?></tbody></table></div></div>
 <?php endif?>
-<script>document.getElementById('acct-search').addEventListener('input',function(){var q=this.value.toLowerCase(),n=0;document.querySelectorAll('#acct-register tbody tr').forEach(function(r){r.hidden=!r.textContent.toLowerCase().includes(q);if(!r.hidden)n++;});document.getElementById('acct-search-count').textContent=n+' matching records';});</script>
+
 <?php elseif($view==='source'):
 $imports=$pdo->query('SELECT * FROM acct_imports ORDER BY id DESC')->fetchAll();
 ?>
@@ -162,4 +177,6 @@ $imports=$pdo->query('SELECT * FROM acct_imports ORDER BY id DESC')->fetchAll();
 <?php $s=$pdo->prepare('SELECT address,value_text,formula FROM acct_source_cells WHERE sheet=? ORDER BY id');$s->execute([$sheet]);foreach($s->fetchAll() as $r):?><tr><td><?=acct_h($r['address'])?></td><td><?=acct_h(json_decode($r['value_text'],true))?></td><td><?=acct_h($r['formula'])?></td></tr><?php endforeach?></tbody></table></div></div>
 <?php elseif($view==='audit'):$history=$pdo->query('SELECT * FROM acct_audit ORDER BY id DESC LIMIT 200')->fetchAll(); ?>
 <div class="card"><div class="card-hdr"><h2 class="card-title">Change history</h2><span class="card-sub">Latest 200 changes</span></div><div class="acct-table"><table><thead><tr><th>Date</th><th>Register / record</th><th>Action</th><th>Values</th></tr></thead><tbody><?php foreach($history as $r):?><tr><td><?=acct_h($r['created_at'])?></td><td><?=acct_h($r['entity'])?> #<?=(int)$r['record_id']?></td><td><?=acct_h($r['action'])?></td><td><details><summary>Before & after</summary><pre style="white-space:pre-wrap"><?=acct_h(json_encode(['before'=>json_decode($r['before_json']??'null',true),'after'=>json_decode($r['after_json']??'null',true)],JSON_PRETTY_PRINT|JSON_UNESCAPED_UNICODE))?></pre></details></td></tr><?php endforeach?></tbody></table><?php if(!$history):?><p class="acct-empty">Changes made in the app will appear here.</p><?php endif?></div></div>
-<?php endif;endif;require __DIR__.'/includes/footer.php'; ?>
+<?php endif;endif; ?>
+<script src="assets/accounting-dashboard.js?v=1" defer></script>
+<?php require __DIR__.'/includes/footer.php'; ?>

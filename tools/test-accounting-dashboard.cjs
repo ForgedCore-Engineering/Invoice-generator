@@ -1,0 +1,18 @@
+const assert = require('node:assert/strict');
+const { monthSeries, change } = require('../assets/accounting-dashboard.js');
+const data = {'2025-12': {received: 10000, expenses: 2000}, '2026-02': {received: 1000, expenses: 3000}};
+const all = monthSeries(data, 'all');
+assert.deepEqual(all.map(r => r.month), ['2025-12','2026-01','2026-02']);
+assert.equal(all[1].net, 0, 'Missing calendar months are zero, not skipped');
+assert.equal(all[2].net, -2000, 'Negative cash movement stays negative');
+assert.equal(all.reduce((sum, r) => sum + r.net, 0), 6000);
+assert.equal(monthSeries(data, '6').length, 6);
+assert.equal(monthSeries(data, '12')[0].month, '2025-03');
+assert.deepEqual(monthSeries({}, '12'), []);
+assert.match(change(100, 0), /from zero/);
+assert.doesNotMatch(change(100, 0), /Infinity|NaN/);
+assert.match(change(-100, -200), /Increase.*50.0%/);
+assert.match(change(0, 100), /Decrease.*100.0%/);
+assert.match(change(0, 0), /No change/);
+assert.match(change(100, null), /No prior recorded month/);
+console.log('Accounting trend checks passed: gaps, year boundaries, ranges, negative net, zero baseline, empty data.');
