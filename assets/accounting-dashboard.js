@@ -34,11 +34,11 @@
       toggle.setAttribute('aria-expanded', String(open));
       toggle.querySelector('.acct-toggle-label').textContent = open ? 'Hide summary' : 'Show summary';
     }
-    try { setOpen(localStorage.getItem('fc-accounting-overview') !== 'closed'); } catch (_) { setOpen(true); }
+    // Start collapsed on every page load, matching the initial HTML state.
+    setOpen(false);
     toggle.addEventListener('click', () => {
       const open = toggle.getAttribute('aria-expanded') !== 'true';
       setOpen(open);
-      try { localStorage.setItem('fc-accounting-overview', open ? 'open' : 'closed'); } catch (_) {}
     });
   }
 

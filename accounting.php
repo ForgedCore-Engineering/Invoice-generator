@@ -63,7 +63,7 @@ require __DIR__.'/includes/header.php';
 }
 @media print{.sb,.hdr,.bottom-nav,.acct-tabs,.acct-actions,form,.btn{display:none!important}.main{margin:0}.acct-table{max-height:none;overflow:visible}.card{break-inside:avoid}.acct-table th{position:static}}
 </style>
-<link rel="stylesheet" href="assets/accounting-dashboard.css?v=1">
+<link rel="stylesheet" href="assets/accounting-dashboard.css?v=2">
 <nav class="acct-tabs" aria-label="Accounting sections">
 <?php foreach(array_merge(['overview'=>['title'=>'Overview']],$entities,['source'=>['title'=>'Workbook review'],'audit'=>['title'=>'Change history']]) as $k=>$d):?>
 <a class="<?=$view===$k?'active':''?>" href="accounting.php?view=<?=$k?>"><?=acct_h($d['title'])?></a>
@@ -74,8 +74,8 @@ require __DIR__.'/includes/header.php';
 <?php if($view==='overview'):
 $legacy=($_GET['basis']??'legacy')!=='all';$t=acct_totals($pdo,$legacy);
 ?>
-<div class="acct-actions" style="margin-bottom:14px"><button type="button" class="btn btn-s acct-overview-toggle" id="acct-overview-toggle" aria-expanded="true" aria-controls="acct-overview-panel"><span aria-hidden="true" class="acct-chevron">⌄</span><span>Financial overview</span><span class="acct-toggle-label">Hide summary</span></button><a class="btn <?=$legacy?'btn-s':'btn-p'?>" href="accounting.php?basis=all">All entries</a><a class="btn <?=$legacy?'btn-p':'btn-s'?>" href="accounting.php?basis=legacy">Original workbook totals</a><button class="btn btn-s" onclick="window.print()">Print</button></div>
-<section id="acct-overview-panel" aria-label="Financial summary">
+<div class="acct-actions" style="margin-bottom:14px"><button type="button" class="btn btn-s acct-overview-toggle" id="acct-overview-toggle" aria-expanded="false" aria-controls="acct-overview-panel"><span aria-hidden="true" class="acct-chevron"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" focusable="false"><path d="m9 5 7 7-7 7"/></svg></span><span>Financial overview</span><span class="acct-toggle-label">Show summary</span></button><a class="btn <?=$legacy?'btn-s':'btn-p'?>" href="accounting.php?basis=all">All entries</a><a class="btn <?=$legacy?'btn-p':'btn-s'?>" href="accounting.php?basis=legacy">Original workbook totals</a><button class="btn btn-s" onclick="window.print()">Print</button></div>
+<section id="acct-overview-panel" aria-label="Financial summary" hidden>
 <p class="acct-note"><?=$legacy?'Uses the inclusion flags matching Excel’s manually selected total cells. New entries are included by default.':'Includes every recorded payment and expense. Gross construction receipts and profit deposits may overlap; review their meaning before using this as a cash balance. Expected amounts also include unresolved lighting entries.'?> Receipt and payslip records are available in the sidebar. They are not automatically added to these totals to avoid counting existing Excel entries twice.</p>
 <div class="sg">
 <?php foreach(['received'=>['Received','am'],'expenses'=>['Expenses','bl'],'cash'=>['Cash remaining','gn'],'available'=>['After savings & reserves','am']] as $key=>$label):?>
@@ -178,5 +178,5 @@ $imports=$pdo->query('SELECT * FROM acct_imports ORDER BY id DESC')->fetchAll();
 <?php elseif($view==='audit'):$history=$pdo->query('SELECT * FROM acct_audit ORDER BY id DESC LIMIT 200')->fetchAll(); ?>
 <div class="card"><div class="card-hdr"><h2 class="card-title">Change history</h2><span class="card-sub">Latest 200 changes</span></div><div class="acct-table"><table><thead><tr><th>Date</th><th>Register / record</th><th>Action</th><th>Values</th></tr></thead><tbody><?php foreach($history as $r):?><tr><td><?=acct_h($r['created_at'])?></td><td><?=acct_h($r['entity'])?> #<?=(int)$r['record_id']?></td><td><?=acct_h($r['action'])?></td><td><details><summary>Before & after</summary><pre style="white-space:pre-wrap"><?=acct_h(json_encode(['before'=>json_decode($r['before_json']??'null',true),'after'=>json_decode($r['after_json']??'null',true)],JSON_PRETTY_PRINT|JSON_UNESCAPED_UNICODE))?></pre></details></td></tr><?php endforeach?></tbody></table><?php if(!$history):?><p class="acct-empty">Changes made in the app will appear here.</p><?php endif?></div></div>
 <?php endif;endif; ?>
-<script src="assets/accounting-dashboard.js?v=1" defer></script>
+<script src="assets/accounting-dashboard.js?v=2" defer></script>
 <?php require __DIR__.'/includes/footer.php'; ?>
