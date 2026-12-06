@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__.'/includes/admin.php';
 /** Shared authentication. No registration; only locally provisioned accounts can sign in. */
 function fc_auth_file() { return __DIR__.'/auth-private/users.json'; }
 function fc_auth_config() {
@@ -34,6 +35,10 @@ function fc_auth_user() {
     if(!$account || !hash_equals(hash('sha256',$account['password_hash']),$user['fingerprint']??'') || $now-($user['last_seen']??0)>1800 || $now-($user['signed_in']??0)>28800) {
         unset($_SESSION['fc_user']);return null;
     }
+    if(!fc_is_admin($user)) {
+        $state=fc_admin_state();
+        if(!empty($state['disabled'][$user['email']]) || (int)($user['session_version']??0)!==(int)$state['session_version'] || (int)($user['account_version']??0)!==(int)($state['account_versions'][$user['email']]??0)) { unset($_SESSION['fc_user']);return null; }
+    }
     $_SESSION['fc_user']['last_seen']=$now;return $user;
 }
 function fc_auth_json_request() {
@@ -47,12 +52,14 @@ function fc_auth_failure($status,$message) {
 function fc_require_login() {
     if(PHP_SAPI==='cli')return;
     fc_auth_start();
-    if(!fc_auth_user()) {
+    $user=fc_auth_user();
+    if(!$user) {
         if(fc_auth_json_request() || !in_array($_SERVER['REQUEST_METHOD'],['GET','HEAD'],true))fc_auth_failure(401,'Please sign in to continue.');
         $next=basename($_SERVER['SCRIPT_NAME']??'index.php');
         if(!empty($_SERVER['QUERY_STRING']))$next.='?'.$_SERVER['QUERY_STRING'];
         header('Location: '.fc_auth_base().'login.php?next='.rawurlencode($next),true,302);exit;
     }
+    fc_admin_enforce($user);
     if(!in_array($_SERVER['REQUEST_METHOD'],['GET','HEAD'],true)) {
         $origin=$_SERVER['HTTP_ORIGIN']??($_SERVER['HTTP_REFERER']??'');
         $expectedHost=strtolower($_SERVER['HTTP_HOST']??'');
@@ -87,13 +94,15 @@ function fc_auth_attempt($email,$password) {
         $allowed=filter_var($email,FILTER_VALIDATE_EMAIL) && substr(strrchr($email,'@')?:'',1)===$cfg['domain'];
         $hash=$account['password_hash']??'$2y$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2uheWG/igi.';
         $valid=password_verify($password,$hash);
-        if(!$allowed || !$account || !$valid) {
+        $adminState=fc_admin_state();
+        $disabled=!fc_is_admin(['email'=>$email]) && !empty($adminState['disabled'][$email]);
+        if(!$allowed || !$account || !$valid || $disabled) {
             foreach($keys as $key){if(!isset($buckets[$key]))$buckets[$key]=['start'=>$now,'count'=>0];$buckets[$key]['count']++;}
             $error='Email or password is incorrect.';
         } else {
             // Keep the IP counter so one valid account cannot reset attacks on other accounts.
             unset($buckets[$keys[1]]);session_regenerate_id(true);
-            $_SESSION=[];$_SESSION['fc_user']=['email'=>$email,'name'=>$account['name']??$email,'fingerprint'=>hash('sha256',$hash),'signed_in'=>$now,'last_seen'=>$now];
+            $_SESSION=[];$_SESSION['fc_user']=['email'=>$email,'name'=>$account['name']??$email,'fingerprint'=>hash('sha256',$hash),'signed_in'=>$now,'last_seen'=>$now,'session_version'=>$adminState['session_version'],'account_version'=>$adminState['account_versions'][$email]??0];
             $error=null;
         }
         rewind($file);ftruncate($file,0);fwrite($file,json_encode($buckets));fflush($file);return $error;

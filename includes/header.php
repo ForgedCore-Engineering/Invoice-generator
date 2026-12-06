@@ -943,6 +943,12 @@ tbody tr:hover td{background:var(--card-h)}
           </a>
         </div>
       </div>
+      <?php if(fc_is_admin()): ?>
+      <div class="nav-acc" id="acc-administration">
+        <button class="nav-acc-btn" onclick="toggleAcc('acc-administration')" aria-expanded="true">Administration<svg class="chv" viewBox="0 0 24 24" fill="currentColor"><path d="M7 10l5 5 5-5z"/></svg></button>
+        <div class="nav-items"><a href="admin.php" class="ni <?= $current_page==='admin.php'?'active':'' ?>"><svg class="ni-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M12 3 3 7v5c0 5 9 9 9 9s9-4 9-9V7z"/><path d="m8 12 3 3 5-6"/></svg>System controls</a></div>
+      </div>
+      <?php endif; ?>
     </nav>
 
     <div class="sb-foot">
@@ -1003,4 +1009,7 @@ tbody tr:hover td{background:var(--card-h)}
     </header>
 
     <div class="pg">
+<?php $systemMode=fc_admin_state(); if($systemMode['mode']!=='normal'): ?>
+<div class="err-box" role="status" style="margin-bottom:18px"><?= $systemMode['mode']==='maintenance'?'Maintenance mode is active.':'Read-only mode is active.' ?> <?=fc_is_admin()?'You retain administrator access. <a href="admin.php">Manage mode</a>':'Viewing and downloads are available; changes are paused.'?></div>
+<?php endif; ?>
 <!-- page content injected here -->
